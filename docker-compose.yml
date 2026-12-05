@@ -1,0 +1,21 @@
+# CSAK helyi fejlesztéshez/próbához (docker compose up --build).
+# A beadandó telepítés a stack.yml-lel, Docker Swarmmal történik.
+services:
+  frontend:
+    build: ./frontend
+    ports: ["8080:80"]
+    depends_on: [backend]
+  backend:
+    build: ./backend
+    environment:
+      DB_HOST: db
+      DB_PASSWORD: devpassword
+  db:
+    image: postgres:16.4
+    environment:
+      POSTGRES_DB: todo
+      POSTGRES_USER: todo
+      POSTGRES_PASSWORD: devpassword
+    volumes: [devdata:/var/lib/postgresql/data]
+volumes:
+  devdata:

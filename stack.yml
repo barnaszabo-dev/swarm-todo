@@ -1,0 +1,86 @@
+# Docker Swarm stack. Telepítés: docker stack deploy -c stack.yml projekt
+# Az image-eket előbb buildelni és push-olni kell a registrybe (lásd README.md).
+version: "3.8"
+
+services:
+  frontend:
+    image: ghcr.io/barnaszabo-dev/projekt-frontend:1.0.0
+    ports:
+      - "8080:80"          # az egyetlen publikált port
+    networks:
+      - appnet
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+    deploy:
+      replicas: 2
+      update_config:
+        order: start-first
+      restart_policy:
+        condition: on-failure
+        delay: 3s
+
+  backend:
+    image: ghcr.io/barnaszabo-dev/projekt-backend:1.0.0
+    networks:
+      - appnet
+    environment:
+      DB_HOST: db
+      DB_NAME: todo
+      DB_USER: todo
+      DB_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - db_password
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    deploy:
+      replicas: 2
+      update_config:
+        order: start-first
+      restart_policy:
+        condition: on-failure
+        delay: 3s
+
+  db:
+    image: postgres:16.4
+    networks:
+      - appnet
+    environment:
+      POSTGRES_DB: todo
+      POSTGRES_USER: todo
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - db_password
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U todo -d todo"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager   # a volume ehhez a nodehoz kötődik
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+
+networks:
+  appnet:
+    driver: overlay
+
+volumes:
+  dbdata:
+
+secrets:
+  db_password:
+    external: true

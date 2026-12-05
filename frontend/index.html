@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feladatlista</title>
+<style>
+  :root {
+    --bg: #e9eef2;
+    --paper: #ffffff;
+    --ink: #14212b;
+    --muted: #5c6f7d;
+    --line: #cfd8df;
+    --accent: #1b6b87;
+    --accent-ink: #ffffff;
+    --danger: #a5382d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1a22; --paper: #17262f; --ink: #e8eff4; --muted: #94a8b6;
+      --line: #2a3d49; --accent: #5cb4d1; --accent-ink: #0f1a22; --danger: #e48a80;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 640px; margin: 0 auto; padding: 48px 20px 80px; }
+  h1 { font-size: 2rem; margin: 0 0 4px; letter-spacing: -0.02em; }
+  .sub { color: var(--muted); margin: 0 0 28px; }
+  form { display: flex; gap: 8px; margin-bottom: 20px; }
+  input[type=text] {
+    flex: 1; min-width: 0; padding: 12px 14px; font: inherit; color: var(--ink);
+    background: var(--paper); border: 1px solid var(--line); border-radius: 6px;
+  }
+  button {
+    font: inherit; cursor: pointer; border-radius: 6px; border: 1px solid transparent;
+    padding: 12px 18px; background: var(--accent); color: var(--accent-ink); font-weight: 600;
+  }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  ul { list-style: none; margin: 0; padding: 0; background: var(--paper);
+       border: 1px solid var(--line); border-radius: 8px; }
+  li { display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+       border-bottom: 1px solid var(--line); }
+  li:last-child { border-bottom: 0; }
+  li input { width: 20px; height: 20px; accent-color: var(--accent); }
+  li label { flex: 1; cursor: pointer; overflow-wrap: anywhere; }
+  li.done label { color: var(--muted); text-decoration: line-through; }
+  li .del { background: none; color: var(--danger); border-color: var(--line);
+            padding: 6px 10px; font-weight: 500; font-size: .9rem; }
+  .empty { padding: 28px 14px; color: var(--muted); text-align: center; }
+  #msg { min-height: 1.5em; color: var(--danger); margin: 0 0 12px; }
+  footer { margin-top: 28px; color: var(--muted); font-size: .9rem; }
+  footer code { background: var(--paper); border: 1px solid var(--line);
+                padding: 2px 8px; border-radius: 4px; color: var(--ink); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Feladatlista</h1>
+  <p class="sub">Vedd fel, pipáld ki, töröld a teendőidet.</p>
+
+  <form id="form">
+    <input type="text" id="title" placeholder="Mi a következő feladat?" maxlength="200" required aria-label="Új feladat címe">
+    <button type="submit">Hozzáadás</button>
+  </form>
+  <p id="msg" role="alert"></p>
+
+  <ul id="list" aria-live="polite"></ul>
+
+  <footer>Az utolsó választ adta a backend konténer: <code id="host">–</code></footer>
+</main>
+
+<script>
+const list = document.getElementById('list');
+const msg = document.getElementById('msg');
+const hostEl = document.getElementById('host');
+
+async function api(path, options) {
+  const res = await fetch(path, options);
+  if (res.status === 204) return null;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Hiba történt (' + res.status + ').');
+  if (data.host) hostEl.textContent = data.host;
+  return data;
+}
+
+function render(tasks) {
+  list.innerHTML = '';
+  if (!tasks.length) {
+    const li = document.createElement('li');
+    li.className = 'empty';
+    li.textContent = 'Még nincs feladat. Írd be az elsőt fent.';
+    list.appendChild(li);
+    return;
+  }
+  for (const t of tasks) {
+    const li = document.createElement('li');
+    if (t.done) li.className = 'done';
+
+    const cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.checked = t.done; cb.id = 't' + t.id;
+    cb.addEventListener('change', () => act(() => api('/api/tasks/' + t.id, { method: 'PATCH' })));
+
+    const label = document.createElement('label');
+    label.htmlFor = cb.id; label.textContent = t.title;
+
+    const del = document.createElement('button');
+    del.className = 'del'; del.type = 'button'; del.textContent = 'Törlés';
+    del.addEventListener('click', () => act(() => api('/api/tasks/' + t.id, { method: 'DELETE' })));
+
+    li.append(cb, label, del);
+    list.appendChild(li);
+  }
+}
+
+async function load() {
+  const data = await api('/api/tasks');
+  render(data.tasks);
+}
+
+async function act(fn) {
+  msg.textContent = '';
+  try { await fn(); await load(); }
+  catch (e) { msg.textContent = e.message; }
+}
+
+document.getElementById('form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const input = document.getElementById('title');
+  await act(() => api('/api/tasks', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title: input.value }),
+  }));
+  input.value = '';
+  input.focus();
+});
+
+act(load);
+</script>
+</body>
+</html>
