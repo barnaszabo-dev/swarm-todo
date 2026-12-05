@@ -3,7 +3,7 @@
 Többkonténeres webalkalmazás (feladatkezelő), amely Docker Swarm környezetben fut, és
 ideiglenes nyilvános URL-en keresztül is elérhető. Felhőszámítás kurzus projektfeladata.
 
-**Nyilvános URL (bemutató idejére):** `https://<ide-kerül>.trycloudflare.com`
+**Nyilvános URL (bemutató idejére):** `https://pace-effect-sponsor-visitor.trycloudflare.com`
 **Repository:** `https://github.com/barnaszabo-dev/swarm-todo`
 
 ## Alkalmazás célja
